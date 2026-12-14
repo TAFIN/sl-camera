@@ -12,6 +12,7 @@
 <style>
   :root {
     --accent: #FFD60A;
+    --danger: #FF453A;
     --safe-top: env(safe-area-inset-top, 12px);
     --safe-bottom: env(safe-area-inset-bottom, 16px);
   }
@@ -47,19 +48,19 @@
     position: fixed; inset: 0; background: #fff;
     opacity: 0; pointer-events: none; z-index: 90;
   }
-  #flash.active { animation: flashAnim 220ms ease-out forwards; }
-  @keyframes flashAnim { 0% { opacity: 0.88; } 100% { opacity: 0; } }
+  #flash.active { animation: flashAnim 140ms ease-out forwards; }
+  @keyframes flashAnim { 0% { opacity: 0.78; } 100% { opacity: 0; } }
 
   #toast {
     position: fixed; top: calc(var(--safe-top) + 14px); left: 50%;
-    transform: translate(-50%, -18px); opacity: 0; pointer-events: none; z-index: 80;
+    transform: translate(-50%, -18px); opacity: 0; pointer-events: none; z-index: 120;
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 8px 16px; border-radius: 999px;
-    background: rgba(24, 24, 26, 0.78);
+    padding: 7px 15px; border-radius: 999px;
+    background: rgba(24, 24, 26, 0.82);
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     border: 0.5px solid rgba(255, 255, 255, 0.16);
     color: #fff; font-size: 13px; font-weight: 600;
-    transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
   #toast .dot { width: 7px; height: 7px; border-radius: 50%; background: #30D158; }
@@ -67,7 +68,7 @@
   #controls {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
     padding-top: 20px; padding-bottom: calc(var(--safe-bottom) + 18px);
-    background: linear-gradient(to top, rgba(0,0,0,0.86) 0%, rgba(0,0,0,0.52) 64%, rgba(0,0,0,0) 100%);
+    background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.52) 64%, rgba(0,0,0,0) 100%);
     display: flex; flex-direction: column; align-items: center;
   }
   #dialWrap {
@@ -127,22 +128,91 @@
     background: rgba(0,0,0,0.72); color: var(--accent); transform: scale(1.1);
     box-shadow: inset 0 0 0 1px rgba(255,214,10,0.35);
   }
+
+  #shutterRow {
+    width: 100%; max-width: 340px; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  #thumbBtn {
+    position: relative; width: 52px; height: 52px; border-radius: 10px;
+    border: 1.5px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.1);
+    padding: 0; overflow: visible; display: flex; align-items: center; justify-content: center;
+  }
+  #thumbImg {
+    width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: none;
+  }
+  #thumbBadge {
+    position: absolute; top: -7px; right: -7px; min-width: 22px; height: 22px;
+    padding: 0 6px; border-radius: 999px; background: var(--accent); color: #000;
+    font-size: 12px; font-weight: 800; display: none; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+  }
+  #rightSpacer { width: 52px; height: 52px; }
+
   #shutterBtn {
     width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff;
     background: transparent; padding: 4px; display: flex; align-items: center; justify-content: center;
   }
   #shutterInner {
     width: 100%; height: 100%; border-radius: 50%; background: #fff;
-    transition: transform 0.1s ease;
+    transition: transform 0.08s ease;
   }
   #shutterBtn:active #shutterInner { transform: scale(0.86); }
-  canvas { display: none; }
+
+  /* 未保存ギャラリー（一括保存画面） */
+  #galleryModal {
+    position: fixed; inset: 0; z-index: 100; background: #0c0c0e;
+    display: none; flex-direction: column;
+    padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);
+  }
+  #galleryModal.open { display: flex; }
+  #galleryHeader {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 0.5px solid rgba(255,255,255,0.14);
+  }
+  #galleryTitle { font-size: 16px; font-weight: 700; }
+  .g-btn {
+    border: none; border-radius: 999px; padding: 7px 14px;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  #closeGalleryBtn { background: rgba(255,255,255,0.14); color: #fff; }
+  #clearAllBtn { background: rgba(255,69,58,0.18); color: var(--danger); }
+
+  #galleryGrid {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    padding: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    align-content: start;
+  }
+  .g-item {
+    position: relative; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden;
+    background: #1c1c1e;
+  }
+  .g-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .g-del {
+    position: absolute; top: 5px; right: 5px; width: 24px; height: 24px;
+    border-radius: 50%; border: none; background: rgba(0,0,0,0.68); color: #fff;
+    font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  }
+  #galleryEmpty {
+    grid-column: 1 / -1; text-align: center; color: rgba(255,255,255,0.5);
+    padding: 48px 0; font-size: 14px;
+  }
+  #galleryFooter {
+    padding: 12px 16px 8px; border-top: 0.5px solid rgba(255,255,255,0.14);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  #saveAllBtn {
+    width: 100%; padding: 14px; border-radius: 14px; border: none;
+    background: var(--accent); color: #000; font-size: 15px; font-weight: 800;
+  }
+  #saveAllBtn:disabled { opacity: 0.4; }
+  #saveHint { font-size: 11px; color: rgba(255,255,255,0.6); text-align: center; }
 </style>
 </head>
 <body>
   <div id="stage"><div id="viewfinder"><video id="video" autoplay playsinline webkit-playsinline muted></video></div></div>
   <div id="flash"></div>
-  <div id="toast"><span class="dot"></span><span id="toastText">保存完了</span></div>
+  <div id="toast"><span class="dot"></span><span id="toastText">撮影済み</span></div>
 
   <div id="controls">
     <div id="dialWrap">
@@ -154,9 +224,28 @@
       <button class="preset-btn active" data-preset="1.0" type="button">1.0x</button>
       <button class="preset-btn" data-preset="2.0" type="button">2.0</button>
     </div>
-    <button id="shutterBtn" type="button" aria-label="撮影"><span id="shutterInner"></span></button>
+    <div id="shutterRow">
+      <button id="thumbBtn" type="button" aria-label="撮影済み写真">
+        <img id="thumbImg" alt="">
+        <span id="thumbBadge">0</span>
+      </button>
+      <button id="shutterBtn" type="button" aria-label="撮影"><span id="shutterInner"></span></button>
+      <div id="rightSpacer"></div>
+    </div>
   </div>
-  <canvas id="captureCanvas"></canvas>
+
+  <div id="galleryModal">
+    <div id="galleryHeader">
+      <button id="closeGalleryBtn" class="g-btn" type="button">カメラに戻る</button>
+      <div id="galleryTitle">未保存 (0枚)</div>
+      <button id="clearAllBtn" class="g-btn" type="button">全削除</button>
+    </div>
+    <div id="galleryGrid"></div>
+    <div id="galleryFooter">
+      <button id="saveAllBtn" type="button">写真アプリに一括保存</button>
+      <div id="saveHint">押すと共有メニューが出ます →「◯枚の画像を保存」を1回タップしてください</div>
+    </div>
+  </div>
 
 <script>
 (function() {
@@ -165,11 +254,19 @@
   }
 
   var video = document.getElementById("video");
-  var canvas = document.getElementById("captureCanvas");
   var flashEl = document.getElementById("flash");
   var toastEl = document.getElementById("toast");
   var toastText = document.getElementById("toastText");
   var shutterBtn = document.getElementById("shutterBtn");
+  var thumbBtn = document.getElementById("thumbBtn");
+  var thumbImg = document.getElementById("thumbImg");
+  var thumbBadge = document.getElementById("thumbBadge");
+  var galleryModal = document.getElementById("galleryModal");
+  var galleryTitle = document.getElementById("galleryTitle");
+  var galleryGrid = document.getElementById("galleryGrid");
+  var closeGalleryBtn = document.getElementById("closeGalleryBtn");
+  var clearAllBtn = document.getElementById("clearAllBtn");
+  var saveAllBtn = document.getElementById("saveAllBtn");
   var dialScroll = document.getElementById("dialScroll");
   var dialTrack = document.getElementById("dialTrack");
   var zoomReadout = document.getElementById("zoomReadout");
@@ -180,9 +277,129 @@
   var TICK_PX = 14;
   var currentZoom = 1.0, digitalZoom = 1.0;
   var stream = null, videoTrack = null, activeLens = "wide";
-  var ultraWideDeviceId = null, wideDeviceId = null;
+  var ultraWideDeviceId = null, wideDeviceId = null, devicesScanned = false;
   var hwZoomSupported = false, hwMin = 1.0, hwMax = 1.0;
   var tickEls = [], isUserTouchingDial = false, ignoreScrollUntil = 0, scrollRaf = 0, snapTimer = null;
+  var isOpening = false, toastTimer = null;
+
+  // ローカル永続保存 (IndexedDB) + 共有シート即起動用キャッシュ
+  var db = null;
+  var photoRecords = []; // { id, file, url }
+
+  function openDB() {
+    return new Promise(function(resolve, reject) {
+      var req = indexedDB.open("SilentCamDB", 1);
+      req.onupgradeneeded = function(e) {
+        var d = e.target.result;
+        if (!d.objectStoreNames.contains("photos")) {
+          d.createObjectStore("photos", { keyPath: "id", autoIncrement: true });
+        }
+      };
+      req.onsuccess = function(e) { db = e.target.result; resolve(db); };
+      req.onerror = function(e) { reject(e); };
+    });
+  }
+
+  function dbAddPhoto(blob, filename) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction("photos", "readwrite");
+      var req = tx.objectStore("photos").add({ blob: blob, filename: filename, createdAt: Date.now() });
+      req.onsuccess = function(e) { resolve(e.target.result); };
+      req.onerror = reject;
+    });
+  }
+
+  function dbDeletePhoto(id) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction("photos", "readwrite");
+      var req = tx.objectStore("photos").delete(id);
+      req.onsuccess = resolve;
+      req.onerror = reject;
+    });
+  }
+
+  function dbClearAll() {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction("photos", "readwrite");
+      var req = tx.objectStore("photos").clear();
+      req.onsuccess = resolve;
+      req.onerror = reject;
+    });
+  }
+
+  function dbLoadAll() {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction("photos", "readonly");
+      var req = tx.objectStore("photos").getAll();
+      req.onsuccess = function(e) { resolve(e.target.result || []); };
+      req.onerror = reject;
+    });
+  }
+
+  function updateThumbUI() {
+    var count = photoRecords.length;
+    galleryTitle.textContent = "未保存 (" + count + "枚)";
+    saveAllBtn.textContent = count > 0 ? (count + "枚を写真アプリに一括保存") : "保存する写真がありません";
+    saveAllBtn.disabled = count === 0;
+
+    if (count > 0) {
+      var last = photoRecords[count - 1];
+      thumbImg.src = last.url;
+      thumbImg.style.display = "block";
+      thumbBadge.textContent = String(count);
+      thumbBadge.style.display = "flex";
+    } else {
+      thumbImg.style.display = "none";
+      thumbImg.removeAttribute("src");
+      thumbBadge.style.display = "none";
+    }
+  }
+
+  function renderGallery() {
+    galleryGrid.innerHTML = "";
+    if (photoRecords.length === 0) {
+      var empty = document.createElement("div");
+      empty.id = "galleryEmpty";
+      empty.textContent = "未保存の写真はありません";
+      galleryGrid.appendChild(empty);
+      return;
+    }
+    for (var i = photoRecords.length - 1; i >= 0; i--) {
+      (function(rec) {
+        var item = document.createElement("div");
+        item.className = "g-item";
+        var img = document.createElement("img");
+        img.src = rec.url;
+        var del = document.createElement("button");
+        del.className = "g-del";
+        del.type = "button";
+        del.textContent = "×";
+        del.onclick = async function() {
+          await dbDeletePhoto(rec.id);
+          URL.revokeObjectURL(rec.url);
+          photoRecords = photoRecords.filter(function(r) { return r.id !== rec.id; });
+          updateThumbUI();
+          renderGallery();
+        };
+        item.appendChild(img);
+        item.appendChild(del);
+        galleryGrid.appendChild(item);
+      })(photoRecords[i]);
+    }
+  }
+
+  async function initStorage() {
+    await openDB();
+    var rows = await dbLoadAll();
+    photoRecords = rows.map(function(row) {
+      return {
+        id: row.id,
+        file: new File([row.blob], row.filename, { type: "image/jpeg" }),
+        url: URL.createObjectURL(row.blob)
+      };
+    });
+    updateThumbUI();
+  }
 
   function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
   function round1(v) { return Math.round(v * 10) / 10; }
@@ -190,56 +407,82 @@
   function showToast(msg) {
     toastText.textContent = msg;
     toastEl.classList.add("show");
-    setTimeout(function() { toastEl.classList.remove("show"); }, 1500);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { toastEl.classList.remove("show"); }, 1000);
   }
 
-  async function scanCameras() {
-    var devices = await navigator.mediaDevices.enumerateDevices();
-    var inputs = devices.filter(function(d) { return d.kind === "videoinput"; });
-    for (var i = 0; i < inputs.length; i++) {
-      var l = inputs[i].label || "";
-      if (/front|前面|truedepth/i.test(l)) continue;
-      if (!ultraWideDeviceId && /ultra\s*wide|超広角|0\.5x/i.test(l)) ultraWideDeviceId = inputs[i].deviceId;
-      else if (!wideDeviceId && /back\s*(wide|dual|triple)?\s*camera|背面/i.test(l) && !/ultra|telephoto|望遠/i.test(l)) wideDeviceId = inputs[i].deviceId;
-    }
-  }
-
-  async function openCamera(mode) {
-    if (stream) stream.getTracks().forEach(function(t) { t.stop(); });
-    var wantUltra = (mode === "ultrawide" && ultraWideDeviceId);
-    var constraints = { width: { ideal: 4032 }, height: { ideal: 3024 } };
-    if (wantUltra) constraints.deviceId = { exact: ultraWideDeviceId };
-    else if (mode === "wide" && wideDeviceId) constraints.deviceId = { exact: wideDeviceId };
-    else constraints.facingMode = "environment";
-
-    stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
-    videoTrack = stream.getVideoTracks()[0];
-    activeLens = wantUltra ? "ultrawide" : "wide";
-
-    hwZoomSupported = false;
-    if (videoTrack.getCapabilities) {
-      var caps = videoTrack.getCapabilities();
-      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-        hwZoomSupported = true; hwMin = caps.zoom.min; hwMax = caps.zoom.max;
+  async function scanCamerasOnce() {
+    if (devicesScanned) return;
+    try {
+      var devices = await navigator.mediaDevices.enumerateDevices();
+      var inputs = devices.filter(function(d) { return d.kind === "videoinput"; });
+      for (var i = 0; i < inputs.length; i++) {
+        var l = inputs[i].label || "";
+        if (/front|前面|truedepth/i.test(l)) continue;
+        if (!ultraWideDeviceId && /ultra\s*wide|超広角|0\.5x/i.test(l)) ultraWideDeviceId = inputs[i].deviceId;
+        else if (!wideDeviceId && /back\s*(wide|dual|triple)?\s*camera|背面/i.test(l) && !/ultra|telephoto|望遠/i.test(l)) wideDeviceId = inputs[i].deviceId;
       }
+      devicesScanned = true;
+    } catch (e) {}
+  }
+
+  async function openCamera(mode, forceRestart) {
+    if (isOpening) return;
+    if (!forceRestart && stream && videoTrack && videoTrack.readyState === "live" && activeLens === mode) {
+      if (video.paused) {
+        try { await video.play(); } catch (e) {}
+      }
+      return;
     }
-    video.srcObject = stream;
-    await video.play();
-    await scanCameras();
+
+    isOpening = true;
+    try {
+      if (stream) {
+        stream.getTracks().forEach(function(t) { t.stop(); });
+        stream = null;
+        videoTrack = null;
+      }
+      var wantUltra = (mode === "ultrawide" && ultraWideDeviceId);
+      var constraints = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+      if (wantUltra) constraints.deviceId = { exact: ultraWideDeviceId };
+      else if (mode === "wide" && wideDeviceId) constraints.deviceId = { exact: wideDeviceId };
+      else constraints.facingMode = { ideal: "environment" };
+
+      stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+      videoTrack = stream.getVideoTracks()[0];
+      activeLens = wantUltra ? "ultrawide" : "wide";
+
+      hwZoomSupported = false;
+      if (videoTrack.getCapabilities) {
+        var caps = videoTrack.getCapabilities();
+        if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+          hwZoomSupported = true; hwMin = caps.zoom.min; hwMax = caps.zoom.max;
+        }
+      }
+      video.srcObject = stream;
+      await video.play();
+      await scanCamerasOnce();
+    } catch (err) {
+      showToast("カメラ準備中");
+    } finally {
+      isOpening = false;
+    }
   }
 
   function applyZoom(z) {
     z = clamp(z, MIN_ZOOM, MAX_ZOOM);
     currentZoom = z;
 
-    if (ultraWideDeviceId) {
-      if (z < 0.98 && activeLens !== "ultrawide") openCamera("ultrawide");
-      else if (z >= 0.98 && activeLens === "ultrawide") openCamera("wide");
+    // ハードウェアズームが0.5xまで連続対応していない場合のみ超広角レンズへ切替
+    var canHwUltra = hwZoomSupported && hwMin <= 0.55;
+    if (!canHwUltra && ultraWideDeviceId) {
+      if (z < 0.98 && activeLens !== "ultrawide") openCamera("ultrawide", true);
+      else if (z >= 0.98 && activeLens === "ultrawide") openCamera("wide", true);
     }
 
     if (activeLens === "ultrawide") {
       digitalZoom = Math.max(1.0, z / 0.5);
-    } else if (hwZoomSupported && z >= hwMin) {
+    } else if (hwZoomSupported && z >= hwMin && videoTrack && videoTrack.readyState === "live") {
       var hwTarget = clamp(z, hwMin, hwMax);
       videoTrack.applyConstraints({ advanced: [{ zoom: hwTarget }] }).catch(function(){});
       digitalZoom = Math.max(1.0, z / hwTarget);
@@ -314,41 +557,101 @@
     btn.addEventListener("click", function() { setZoom(parseFloat(btn.dataset.preset), true); });
   });
 
-  // 無音撮影：Web Share API（対応時）またはダウンロード保存
+  // 確認なし・連続撮影（IndexedDBへ高速ローカル保存）
   shutterBtn.addEventListener("click", function() {
     if (!video.videoWidth) return;
     var vw = video.videoWidth, vh = video.videoHeight;
     var zf = Math.max(1.0, digitalZoom);
     var sw = vw / zf, sh = vh / zf;
-    canvas.width = vw; canvas.height = vh;
-    var ctx = canvas.getContext("2d");
+
+    var offCanvas = document.createElement("canvas");
+    offCanvas.width = vw;
+    offCanvas.height = vh;
+    var ctx = offCanvas.getContext("2d");
     ctx.drawImage(video, (vw - sw)/2, (vh - sh)/2, sw, sh, 0, 0, vw, vh);
 
     flashEl.classList.remove("active"); void flashEl.offsetWidth; flashEl.classList.add("active");
 
-    canvas.toBlob(function(blob) {
-      var ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = "Silent_" + ts + ".jpg";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
-      showToast("保存完了（ダウンロードフォルダ）");
-    }, "image/jpeg", 0.94);
+    var now = new Date();
+    var ts = now.toISOString().replace(/[-:T]/g, "").slice(0, 14) + "_" + String(now.getMilliseconds()).padStart(3, "0");
+    var filename = "Silent_" + ts + ".jpg";
+
+    offCanvas.toBlob(async function(blob) {
+      offCanvas.width = 0; offCanvas.height = 0;
+      if (!blob) return;
+      var id = await dbAddPhoto(blob, filename);
+      var rec = {
+        id: id,
+        file: new File([blob], filename, { type: "image/jpeg" }),
+        url: URL.createObjectURL(blob)
+      };
+      photoRecords.push(rec);
+      updateThumbUI();
+      showToast("撮影（未保存 " + photoRecords.length + "枚）");
+    }, "image/jpeg", 0.92);
   });
 
-  // バックグラウンドから戻ったときにカメラを再開
+  thumbBtn.addEventListener("click", function() {
+    renderGallery();
+    galleryModal.classList.add("open");
+  });
+
+  closeGalleryBtn.addEventListener("click", function() {
+    galleryModal.classList.remove("open");
+  });
+
+  clearAllBtn.addEventListener("click", async function() {
+    if (photoRecords.length === 0) return;
+    if (!confirm("未保存の" + photoRecords.length + "枚をすべて削除しますか？")) return;
+    await dbClearAll();
+    photoRecords.forEach(function(r) { URL.revokeObjectURL(r.url); });
+    photoRecords = [];
+    updateThumbUI();
+    renderGallery();
+  });
+
+  // ユーザージェスチャー有効期限内に即座に navigator.share を呼ぶ
+  saveAllBtn.addEventListener("click", async function() {
+    if (photoRecords.length === 0) return;
+    var files = photoRecords.map(function(r) { return r.file; });
+    if (navigator.canShare && navigator.canShare({ files: files })) {
+      try {
+        await navigator.share({ files: files });
+        // 共有シート完了後、未保存リストを空にするか確認
+        if (confirm("写真アプリへの保存は完了しましたか？\nOKを押すとアプリ内の一時データを消去します。")) {
+          await dbClearAll();
+          photoRecords.forEach(function(r) { URL.revokeObjectURL(r.url); });
+          photoRecords = [];
+          updateThumbUI();
+          renderGallery();
+          galleryModal.classList.remove("open");
+          showToast("保存＆整理完了");
+        }
+      } catch (err) {
+        if (err && err.name !== "AbortError") {
+          showToast("一度に保存する枚数を減らして試してください");
+        }
+      }
+    } else {
+      showToast("このブラウザでは一括保存に非対応です");
+    }
+  });
+
   document.addEventListener("visibilitychange", function() {
     if (document.visibilityState === "visible") {
-      openCamera(activeLens).then(function() { applyZoom(currentZoom); }).catch(function(){});
+      var isDead = !stream || !videoTrack || videoTrack.readyState !== "live";
+      if (isDead) {
+        openCamera(activeLens, true).then(function() { applyZoom(currentZoom); });
+      } else if (video.paused) {
+        video.play().catch(function(){});
+      }
     }
   });
 
   buildDial();
-  openCamera("wide").then(function() { setZoom(1.0, false); });
+  initStorage().then(function() {
+    openCamera("wide", true).then(function() { setZoom(1.0, false); });
+  });
 })();
 </script>
 </body>
