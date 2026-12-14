@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="無音カメラ">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<title>Silent Camera</title>
+<style>
+  :root {
+    --accent: #FFD60A;
+    --safe-top: env(safe-area-inset-top, 12px);
+    --safe-bottom: env(safe-area-inset-bottom, 16px);
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #000; color: #fff; overflow: hidden;
+    overscroll-behavior: none; touch-action: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", sans-serif;
+  }
+  #stage {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: #000; overflow: hidden;
+  }
+  #viewfinder {
+    position: relative; width: 100%; height: 100%;
+    overflow: hidden; background: #000;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #video {
+    width: 100%; height: 100%; object-fit: cover;
+    transform-origin: center center;
+    transition: transform 0.06s linear;
+  }
+  #flash {
+    position: fixed; inset: 0; background: #fff;
+    opacity: 0; pointer-events: none; z-index: 90;
+  }
+  #flash.active { animation: flashAnim 220ms ease-out forwards; }
+  @keyframes flashAnim { 0% { opacity: 0.88; } 100% { opacity: 0; } }
+
+  #toast {
+    position: fixed; top: calc(var(--safe-top) + 14px); left: 50%;
+    transform: translate(-50%, -18px); opacity: 0; pointer-events: none; z-index: 80;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 999px;
+    background: rgba(24, 24, 26, 0.78);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    border: 0.5px solid rgba(255, 255, 255, 0.16);
+    color: #fff; font-size: 13px; font-weight: 600;
+    transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast .dot { width: 7px; height: 7px; border-radius: 50%; background: #30D158; }
+
+  #controls {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+    padding-top: 20px; padding-bottom: calc(var(--safe-bottom) + 18px);
+    background: linear-gradient(to top, rgba(0,0,0,0.86) 0%, rgba(0,0,0,0.52) 64%, rgba(0,0,0,0) 100%);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  #dialWrap {
+    width: 100%; max-width: 390px;
+    display: flex; flex-direction: column; align-items: center; margin-bottom: 12px;
+  }
+  #zoomReadout {
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    font-variant-numeric: tabular-nums; margin-bottom: 4px;
+  }
+  #dialViewport {
+    position: relative; width: 100%; height: 46px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  }
+  #dialNeedle {
+    position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
+    width: 2.5px; height: 26px; border-radius: 2px; background: var(--accent);
+    pointer-events: none; z-index: 3;
+  }
+  #dialScroll {
+    width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-x;
+  }
+  #dialScroll::-webkit-scrollbar { display: none; }
+  #dialTrack { display: flex; align-items: flex-start; height: 100%; width: max-content; }
+  .dial-spacer { flex: 0 0 calc(50vw - 7px); height: 1px; }
+  @media (min-width: 391px) { .dial-spacer { flex: 0 0 188px; } }
+
+  .tick {
+    flex: 0 0 14px; height: 44px; display: flex; flex-direction: column;
+    align-items: center; padding-top: 6px; cursor: pointer;
+  }
+  .tick-line { width: 1px; height: 11px; background: rgba(255,255,255,0.42); }
+  .tick.half .tick-line { width: 1.5px; height: 15px; background: rgba(255,255,255,0.68); }
+  .tick.major .tick-line { width: 2px; height: 20px; background: rgba(255,255,255,0.95); }
+  .tick-label {
+    margin-top: 4px; font-size: 10px; font-weight: 600;
+    color: rgba(255,255,255,0.72); font-variant-numeric: tabular-nums;
+  }
+  .tick.active .tick-line { background: var(--accent); }
+  .tick.active .tick-label { color: var(--accent); }
+
+  #presetPill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 4px;
+    border-radius: 999px; background: rgba(0,0,0,0.42);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    border: 0.5px solid rgba(255,255,255,0.12); margin-bottom: 18px;
+  }
+  .preset-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: none;
+    background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.92);
+    font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .preset-btn.active {
+    background: rgba(0,0,0,0.72); color: var(--accent); transform: scale(1.1);
+    box-shadow: inset 0 0 0 1px rgba(255,214,10,0.35);
+  }
+  #shutterBtn {
+    width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff;
+    background: transparent; padding: 4px; display: flex; align-items: center; justify-content: center;
+  }
+  #shutterInner {
+    width: 100%; height: 100%; border-radius: 50%; background: #fff;
+    transition: transform 0.1s ease;
+  }
+  #shutterBtn:active #shutterInner { transform: scale(0.86); }
+  canvas { display: none; }
+</style>
+</head>
+<body>
+  <div id="stage"><div id="viewfinder"><video id="video" autoplay playsinline webkit-playsinline muted></video></div></div>
+  <div id="flash"></div>
+  <div id="toast"><span class="dot"></span><span id="toastText">保存完了</span></div>
+
+  <div id="controls">
+    <div id="dialWrap">
+      <div id="zoomReadout">1.0x</div>
+      <div id="dialViewport"><div id="dialNeedle"></div><div id="dialScroll"><div id="dialTrack"></div></div></div>
+    </div>
+    <div id="presetPill">
+      <button class="preset-btn" data-preset="0.5" type="button">0.5</button>
+      <button class="preset-btn active" data-preset="1.0" type="button">1.0x</button>
+      <button class="preset-btn" data-preset="2.0" type="button">2.0</button>
+    </div>
+    <button id="shutterBtn" type="button" aria-label="撮影"><span id="shutterInner"></span></button>
+  </div>
+  <canvas id="captureCanvas"></canvas>
+
+<script>
+(function() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  }
+
+  var video = document.getElementById("video");
+  var canvas = document.getElementById("captureCanvas");
+  var flashEl = document.getElementById("flash");
+  var toastEl = document.getElementById("toast");
+  var toastText = document.getElementById("toastText");
+  var shutterBtn = document.getElementById("shutterBtn");
+  var dialScroll = document.getElementById("dialScroll");
+  var dialTrack = document.getElementById("dialTrack");
+  var zoomReadout = document.getElementById("zoomReadout");
+  var presetBtns = Array.prototype.slice.call(document.querySelectorAll(".preset-btn"));
+
+  var MIN_ZOOM = 0.5, MAX_ZOOM = 5.0, STEP = 0.1;
+  var TICK_COUNT = Math.round((MAX_ZOOM - MIN_ZOOM) / STEP) + 1;
+  var TICK_PX = 14;
+  var currentZoom = 1.0, digitalZoom = 1.0;
+  var stream = null, videoTrack = null, activeLens = "wide";
+  var ultraWideDeviceId = null, wideDeviceId = null;
+  var hwZoomSupported = false, hwMin = 1.0, hwMax = 1.0;
+  var tickEls = [], isUserTouchingDial = false, ignoreScrollUntil = 0, scrollRaf = 0, snapTimer = null;
+
+  function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+  function round1(v) { return Math.round(v * 10) / 10; }
+
+  function showToast(msg) {
+    toastText.textContent = msg;
+    toastEl.classList.add("show");
+    setTimeout(function() { toastEl.classList.remove("show"); }, 1500);
+  }
+
+  async function scanCameras() {
+    var devices = await navigator.mediaDevices.enumerateDevices();
+    var inputs = devices.filter(function(d) { return d.kind === "videoinput"; });
+    for (var i = 0; i < inputs.length; i++) {
+      var l = inputs[i].label || "";
+      if (/front|前面|truedepth/i.test(l)) continue;
+      if (!ultraWideDeviceId && /ultra\s*wide|超広角|0\.5x/i.test(l)) ultraWideDeviceId = inputs[i].deviceId;
+      else if (!wideDeviceId && /back\s*(wide|dual|triple)?\s*camera|背面/i.test(l) && !/ultra|telephoto|望遠/i.test(l)) wideDeviceId = inputs[i].deviceId;
+    }
+  }
+
+  async function openCamera(mode) {
+    if (stream) stream.getTracks().forEach(function(t) { t.stop(); });
+    var wantUltra = (mode === "ultrawide" && ultraWideDeviceId);
+    var constraints = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+    if (wantUltra) constraints.deviceId = { exact: ultraWideDeviceId };
+    else if (mode === "wide" && wideDeviceId) constraints.deviceId = { exact: wideDeviceId };
+    else constraints.facingMode = "environment";
+
+    stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+    videoTrack = stream.getVideoTracks()[0];
+    activeLens = wantUltra ? "ultrawide" : "wide";
+
+    hwZoomSupported = false;
+    if (videoTrack.getCapabilities) {
+      var caps = videoTrack.getCapabilities();
+      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+        hwZoomSupported = true; hwMin = caps.zoom.min; hwMax = caps.zoom.max;
+      }
+    }
+    video.srcObject = stream;
+    await video.play();
+    await scanCameras();
+  }
+
+  function applyZoom(z) {
+    z = clamp(z, MIN_ZOOM, MAX_ZOOM);
+    currentZoom = z;
+
+    if (ultraWideDeviceId) {
+      if (z < 0.98 && activeLens !== "ultrawide") openCamera("ultrawide");
+      else if (z >= 0.98 && activeLens === "ultrawide") openCamera("wide");
+    }
+
+    if (activeLens === "ultrawide") {
+      digitalZoom = Math.max(1.0, z / 0.5);
+    } else if (hwZoomSupported && z >= hwMin) {
+      var hwTarget = clamp(z, hwMin, hwMax);
+      videoTrack.applyConstraints({ advanced: [{ zoom: hwTarget }] }).catch(function(){});
+      digitalZoom = Math.max(1.0, z / hwTarget);
+    } else {
+      digitalZoom = Math.max(1.0, z);
+    }
+
+    video.style.transform = digitalZoom > 1.001 ? "scale(" + digitalZoom.toFixed(4) + ")" : "scale(1)";
+
+    var disp = round1(z);
+    zoomReadout.textContent = disp.toFixed(1) + "x";
+    var idx = clamp(Math.round((z - MIN_ZOOM) / STEP), 0, TICK_COUNT - 1);
+    tickEls.forEach(function(el, i) { el.classList.toggle("active", i === idx); });
+
+    var activeP = disp < 1.0 ? "0.5" : (disp >= 2.0 ? "2.0" : "1.0");
+    presetBtns.forEach(function(btn) {
+      var isAct = btn.dataset.preset === activeP;
+      btn.classList.toggle("active", isAct);
+      btn.textContent = isAct ? disp.toFixed(1) + "x" : btn.dataset.preset;
+    });
+  }
+
+  function setZoom(z, smooth) {
+    z = round1(clamp(z, MIN_ZOOM, MAX_ZOOM));
+    var left = ((z - MIN_ZOOM) / STEP) * TICK_PX;
+    ignoreScrollUntil = Date.now() + 300;
+    dialScroll.scrollTo({ left: left, behavior: smooth ? "smooth" : "auto" });
+    applyZoom(z);
+  }
+
+  function buildDial() {
+    var s1 = document.createElement("div"); s1.className = "dial-spacer"; dialTrack.appendChild(s1);
+    for (var i = 0; i < TICK_COUNT; i++) {
+      var z = round1(MIN_ZOOM + i * STEP);
+      var tick = document.createElement("div");
+      tick.className = "tick" + ((z === 0.5 || z % 1 === 0) ? " major" : (Math.round(z*10)%5 === 0 ? " half" : ""));
+      var line = document.createElement("div"); line.className = "tick-line"; tick.appendChild(line);
+      if (z === 0.5 || z % 1 === 0) {
+        var lbl = document.createElement("div"); lbl.className = "tick-label";
+        lbl.textContent = z === 0.5 ? "0.5" : String(z);
+        tick.appendChild(lbl);
+      }
+      tick.onclick = (function(tz){ return function(){ setZoom(tz, true); }; })(z);
+      tickEls.push(tick);
+      dialTrack.appendChild(tick);
+    }
+    var s2 = document.createElement("div"); s2.className = "dial-spacer"; dialTrack.appendChild(s2);
+  }
+
+  dialScroll.addEventListener("scroll", function() {
+    if (Date.now() < ignoreScrollUntil) return;
+    if (scrollRaf) return;
+    scrollRaf = requestAnimationFrame(function() {
+      scrollRaf = 0;
+      var z = MIN_ZOOM + clamp(dialScroll.scrollLeft / TICK_PX, 0, TICK_COUNT - 1) * STEP;
+      applyZoom(z);
+      clearTimeout(snapTimer);
+      if (!isUserTouchingDial) {
+        snapTimer = setTimeout(function() { setZoom(round1(z), true); }, 110);
+      }
+    });
+  }, { passive: true });
+
+  dialScroll.addEventListener("touchstart", function() { isUserTouchingDial = true; ignoreScrollUntil = 0; }, { passive: true });
+  dialScroll.addEventListener("touchend", function() {
+    isUserTouchingDial = false;
+    var z = MIN_ZOOM + clamp(Math.round(dialScroll.scrollLeft / TICK_PX), 0, TICK_COUNT - 1) * STEP;
+    setZoom(round1(z), true);
+  }, { passive: true });
+
+  presetBtns.forEach(function(btn) {
+    btn.addEventListener("click", function() { setZoom(parseFloat(btn.dataset.preset), true); });
+  });
+
+  // 無音撮影：Web Share API（対応時）またはダウンロード保存
+  shutterBtn.addEventListener("click", function() {
+    if (!video.videoWidth) return;
+    var vw = video.videoWidth, vh = video.videoHeight;
+    var zf = Math.max(1.0, digitalZoom);
+    var sw = vw / zf, sh = vh / zf;
+    canvas.width = vw; canvas.height = vh;
+    var ctx = canvas.getContext("2d");
+    ctx.drawImage(video, (vw - sw)/2, (vh - sh)/2, sw, sh, 0, 0, vw, vh);
+
+    flashEl.classList.remove("active"); void flashEl.offsetWidth; flashEl.classList.add("active");
+
+    canvas.toBlob(function(blob) {
+      var ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "Silent_" + ts + ".jpg";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+      showToast("保存完了（ダウンロードフォルダ）");
+    }, "image/jpeg", 0.94);
+  });
+
+  // バックグラウンドから戻ったときにカメラを再開
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") {
+      openCamera(activeLens).then(function() { applyZoom(currentZoom); }).catch(function(){});
+    }
+  });
+
+  buildDial();
+  openCamera("wide").then(function() { setZoom(1.0, false); });
+})();
+</script>
+</body>
+</html>
